@@ -84,6 +84,14 @@
     Object.keys(h).forEach(function (k) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} });
   }
 
+  var PLAY_D = 'M7 5v14l12-7z', PAUSE_D = 'M6 4h4v16H6zM14 4h4v16h-4z', ringN = 0;
+  function ringButton() {
+    var id = 'pnd-arc-' + (++ringN), playing = started && !audio.paused;
+    return '<button type="button" class="pnd-ringbtn" data-pnd-play aria-label="' + (playing ? 'Szünet' : 'Meghallgatom') + '">' +
+      '<svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true"><defs><path id="' + id + '" d="M11 42 A25 25 0 0 1 61 42"/></defs>' +
+      '<text text-anchor="middle"><textPath href="#' + id + '" startOffset="50%">meg is hallgathatod</textPath></text>' +
+      '<circle cx="36" cy="42" r="20"/><path class="pnd-ico" d="' + (playing ? PAUSE_D : PLAY_D) + '" transform="translate(27 33) scale(0.75)"/></svg></button>';
+  }
   function playButton(size) {
     var playing = started && !audio.paused;
     return '<button type="button" class="pnd-play' + (size === 'lg' ? ' lg' : '') + '" data-pnd-play aria-label="' +
@@ -92,6 +100,11 @@
   function refreshButtons() {
     document.querySelectorAll('[data-pnd-play]').forEach(function (b) {
       var playing = started && !audio.paused;
+      if (b.classList.contains('pnd-ringbtn')) {
+        b.querySelector('.pnd-ico').setAttribute('d', playing ? PAUSE_D : PLAY_D);
+        b.setAttribute('aria-label', playing ? 'Szünet' : 'Meghallgatom');
+        return;
+      }
       b.innerHTML = playing ? ICON.pause : ICON.play;
       b.setAttribute('aria-label', playing ? 'Szünet' : 'Meghallgatom');
     });
@@ -106,9 +119,7 @@
       '<div class="pnd-strip-text"><p class="pnd-strip-title">' + esc(HEADING) + '</p>' +
       '<p class="pnd-strip-meta"><span>Legutóbb frissült: ' + UPDATED + '</span>' +
       (isRead() ? '<span class="pnd-tick">' + ICON.tick + 'már elolvastad</span>' : '') + '</p></div>' +
-      '<span class="pnd-ring"><svg viewBox="0 0 72 72" aria-hidden="true" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><path id="pnd-arc" d="M8 40 A28 28 0 0 1 64 40"/></defs>' +
-      '<text text-anchor="middle"><textPath href="#pnd-arc" xlink:href="#pnd-arc" startOffset="50%">meg is hallgathatod</textPath></text></svg>' +
-      playButton() + '</span></div>';
+      ringButton() + '</div>';
   }
   renderStrip();
 
@@ -130,7 +141,7 @@
       '<button type="button" class="pnd-close" data-pnd-close aria-label="Bezárás">✕</button>' +
       '<article><header class="pnd-head"><img src="' + ARTWORK + '" alt="">' +
       '<div class="pnd-head-text"><p class="pnd-kicker">PostNews · Mi történik a világban?</p><h2>' + esc(HEADING) + '</h2>' +
-      '<p class="pnd-updated">Legutóbb frissült: ' + UPDATED + '</p></div>' + playButton('lg') + '</header>' +
+      '<p class="pnd-updated">Legutóbb frissült: ' + UPDATED + '</p></div>' + ringButton() + '</header>' +
       '<ol class="pnd-list">' + items.map(function (i) {
         var img = i.imageUrl
           ? '<img src="' + esc(i.imageUrl) + '" alt="" loading="lazy"' + (i.imageCredit ? ' title="Kép: ' + esc(i.imageCredit) + '"' : '') + '>'
