@@ -74,7 +74,9 @@
     var art = new URL(ARTWORK, location.href).href;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: TITLE, artist: 'PostNews', album: HEADING,
-      artwork: [{ src: art, sizes: '512x512', type: 'image/jpeg' }]
+      artwork: [96, 192, 256, 384].map(function (n) {
+        return { src: new URL('artwork-' + n + '.jpg', location.href).href, sizes: n + 'x' + n, type: 'image/jpeg' };
+      }).concat([{ src: art, sizes: '512x512', type: 'image/jpeg' }])
     });
     var h = {
       play: function () { audio.play(); }, pause: function () { audio.pause(); },
@@ -207,6 +209,13 @@
     }
   }
   ['play', 'pause', 'ended'].forEach(function (ev) { audio.addEventListener(ev, refreshButtons); });
+  // iOS takes the lock-screen title and picture only once the sound is really
+  // playing - set earlier, it is replaced by the page's own - so set it again.
+  audio.addEventListener('playing', function () {
+    setupMediaSession();
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+  });
+  audio.addEventListener('pause', function () { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; });
   ['timeupdate', 'loadedmetadata'].forEach(function (ev) { audio.addEventListener(ev, tick); });
 
   // ------------------------------------------------------------------ clicks
