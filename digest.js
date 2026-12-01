@@ -35,7 +35,7 @@
     text.replace(MARKS, function (m, linkText, uri, mark, idx) {
       out += esc(text.slice(at, idx));
       if (linkText) {
-        out += '<a href="' + esc(storyHref(uri)) + '" target="_blank" rel="noopener" class="pnd-hl' + (first ? ' lead' : '') + '">' + esc(linkText) + ARROW + '</a>';
+        out += '<a href="' + esc(storyHref(uri)) + '" data-pnd-story="' + esc(uri) + '" class="pnd-hl' + (first ? ' lead' : '') + '">' + esc(linkText) + ARROW + '</a>';
         first = false;
       } else {
         out += '<span class="pnd-hl">' + esc(mark) + '</span>';
@@ -159,11 +159,13 @@
   sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', HEADING);
   document.body.appendChild(overlay); document.body.appendChild(sheet);
 
+  var PICS = [];
   function renderSheet() {
     var used = [];
     E.sections.forEach(function (s) { s.eventUris.forEach(function (u) { if (used.indexOf(u) === -1) used.push(u); }); });
     if (E.finally && used.indexOf(E.finally.eventUri) === -1) used.push(E.finally.eventUri);
     var pics = used.filter(function (u) { return STORIES[u] && STORIES[u].imageUrl; });
+    PICS = pics;
     sheet.innerHTML =
       '<div class="pnd-head"><div class="pnd-grab"><span></span></div><div class="pnd-head-top"><div class="pnd-head-titles">' +
       '<div class="pnd-kicker">' + KICKER + '</div><h1 class="pnd-title">' + HEADING + '</h1></div>' +
@@ -172,15 +174,75 @@
       E.sections.map(function (s) {
         return '<div class="pnd-sec"><div class="pnd-sec-label"><div>' + esc(s.label) + '</div><div></div></div><p class="pnd-par">' + render(s.text) + '</p></div>';
       }).join('') +
-      (E.finally ? '<div class="pnd-final"><p><a href="' + esc(storyHref(E.finally.eventUri)) + '" target="_blank" rel="noopener">Végül: ' + esc(E.finally.text) + '</a></p></div>' : '') +
+      (E.finally ? '<div class="pnd-final"><p><a href="' + esc(storyHref(E.finally.eventUri)) + '" data-pnd-story="' + esc(E.finally.eventUri) + '">Végül: ' + esc(E.finally.text) + '</a></p></div>' : '') +
       '<div class="pnd-end"><div class="pnd-done"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#171717" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M5 8.2l2 2 4-4.2"/></svg>Ennyi volt. Képben vagy.</div>' +
-      (pics.length ? '<div class="pnd-carousel" aria-label="A hírek képei">' + pics.map(function (u) {
-        return '<a href="' + esc(STORIES[u].path) + '" target="_blank" rel="noopener" title="' + esc(STORIES[u].title) + '"><img src="' + esc(STORIES[u].imageUrl) + '" alt="' + esc(STORIES[u].title) + '" loading="lazy"></a>';
+      (pics.length ? '<div class="pnd-carousel" aria-label="A hírek képei">' + pics.map(function (u, i) {
+        return '<button type="button" data-pnd-pic="' + i + '" aria-label="Kép nagyban: ' + esc(STORIES[u].title) + '"><img src="' + esc(STORIES[u].imageUrl) + '" alt="" loading="lazy"></button>';
       }).join('') + '</div>' : '') +
       '<button type="button" class="pnd-more" data-pnd-close>Megnézem a többi hírt <span aria-hidden="true">→</span></button>' +
       '<button type="button" class="pnd-mail" data-pnd-mail>Kérem holnap reggel e-mailben is</button></div>' +
-      '<p class="pnd-foot">Demó: a rovatokat az összefoglaló-agent írta a PostNews mai élő híreiből. A sárga kiemelések egy része a cikket nyitja meg (itt: az élő postnews.hu-n), a többi csak kiemel. A felolvasás helyén most fehér zaj szól, amíg nincs ElevenLabs-kulcs.</p></div>';
+      '<p class="pnd-foot">Demó: a rovatokat az összefoglaló-agent írta a PostNews mai élő híreiből. A sárga kiemelések egy része a cikket nyitja meg ugyanebben a rétegben, a többi csak kiemel. A felolvasás helyén most fehér zaj szól, amíg nincs ElevenLabs-kulcs.</p></div>';
+    digestHtml = sheet.innerHTML;
     refresh();
+  }
+
+  // ------------------------------------------------------------ a story in the layer
+  var digestHtml = '', digestScroll = 0;
+  function storyHtml(uri) {
+    var st = STORIES[uri]; if (!st) return '';
+    var parts = st.text.split(/\n\s*Ha mélyebbre mennél\s*\n/);
+    function block(t) {
+      var out = '', items = [];
+      t.split(/\n+/).forEach(function (line) {
+        line = line.trim(); if (!line) return;
+        if (/^\* /.test(line)) { items.push('<li>' + esc(line.slice(2)) + '</li>'); return; }
+        if (items.length) { out += '<ul>' + items.join('') + '</ul>'; items = []; }
+        out += '<p>' + esc(line) + '</p>';
+      });
+      if (items.length) out += '<ul>' + items.join('') + '</ul>';
+      return out;
+    }
+    return '<div class="pnd-storybar"><button type="button" class="pnd-back" data-pnd-back>← Vissza az összefoglalóhoz</button>' +
+      '<button type="button" class="pnd-round" data-pnd-close aria-label="Bezárás">' + CLOSE + '</button></div>' +
+      '<article class="pnd-story">' + (st.imageUrl ? '<img src="' + esc(st.imageUrl) + '" alt="">' : '') +
+      '<div class="meta">' + esc(st.category) + ' · ' + st.sources + ' forrás</div><h2>' + esc(st.title) + '</h2>' +
+      block(parts[0]) + (parts[1] ? '<h3>Ha mélyebbre mennél</h3>' + block(parts[1]) : '') + '</article>';
+  }
+  var showing = null;
+  function showStory(uri, push) {
+    if (!isOpen) open(false);
+    if (showing === null) digestScroll = sheet.scrollTop;
+    showing = uri;
+    sheet.innerHTML = storyHtml(uri);
+    sheet.scrollTop = 0;
+    if (push) history.pushState({ pnDigest: true, story: uri }, '', '#osszefoglalo/' + uri);
+  }
+  function showDigest() {
+    if (showing === null) return;
+    showing = null;
+    sheet.innerHTML = digestHtml;
+    refresh();
+    sheet.scrollTop = digestScroll;
+  }
+
+  // ------------------------------------------------------------ the pictures, large
+  function gallery(start) {
+    var box = document.createElement('div');
+    box.className = 'pnd pnd-lightbox';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Képek');
+    box.innerHTML = '<div class="pnd-lightbox-count"></div><button type="button" class="pnd-round" data-x aria-label="Bezárás">' + CLOSE + '</button>' +
+      '<div class="pnd-lightbox-strip">' + PICS.map(function (u) {
+        return '<figure><img src="' + esc(STORIES[u].imageUrl) + '" alt=""><figcaption>' + esc(STORIES[u].title) + '</figcaption></figure>';
+      }).join('') + '</div>';
+    document.body.appendChild(box);
+    var strip = box.querySelector('.pnd-lightbox-strip'), count = box.querySelector('.pnd-lightbox-count');
+    function upd() {
+      var w = strip.firstChild ? strip.firstChild.getBoundingClientRect().width + 12 : 1;
+      count.textContent = (Math.round(strip.scrollLeft / w) + 1) + ' / ' + PICS.length;
+    }
+    requestAnimationFrame(function () { strip.children[start] && strip.children[start].scrollIntoView({ inline: 'center', block: 'nearest' }); upd(); });
+    strip.addEventListener('scroll', upd, { passive: true });
+    box.addEventListener('click', function (e) { if (e.target.closest('[data-x]') || e.target === box) box.remove(); });
   }
 
   var isOpen = false;
@@ -198,12 +260,18 @@
   function close(fromPop) {
     if (!isOpen) return;
     isOpen = false;
+    showing = null;
     overlay.classList.remove('open'); sheet.classList.remove('open');
     document.body.classList.remove('pnd-lock');
     setTimeout(function () { if (!isOpen) { overlay.hidden = true; sheet.hidden = true; } }, 320);
-    if (!fromPop && history.state && history.state.pnDigest) history.back();
+    if (!fromPop && history.state && history.state.pnDigest) history.go(history.state.story ? -2 : -1);
   }
-  window.addEventListener('popstate', function () { if (history.state && history.state.pnDigest) open(false); else close(true); });
+  window.addEventListener('popstate', function () {
+    var st = history.state;
+    if (st && st.story) showStory(st.story, false);
+    else if (st && st.pnDigest) { if (!isOpen) open(false); else showDigest(); }
+    else close(true);
+  });
   if (location.hash === '#osszefoglalo') {
     history.replaceState(null, '', location.pathname + location.search);
     history.pushState({ pnDigest: true }, '', '#osszefoglalo');
@@ -250,8 +318,11 @@
 
   // ------------------------------------------------------------ clicks
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-pnd-play],[data-pnd-seek],[data-pnd-stop],[data-pnd-close],[data-pnd-open],[data-pnd-bar],[data-pnd-mail]');
+    var t = e.target.closest('[data-pnd-play],[data-pnd-seek],[data-pnd-stop],[data-pnd-close],[data-pnd-open],[data-pnd-bar],[data-pnd-mail],[data-pnd-story],[data-pnd-back],[data-pnd-pic]');
     if (!t) return;
+    if (t.hasAttribute('data-pnd-story')) { e.preventDefault(); showStory(t.getAttribute('data-pnd-story'), true); return; }
+    if (t.hasAttribute('data-pnd-back')) { history.back(); return; }
+    if (t.hasAttribute('data-pnd-pic')) { gallery(Number(t.getAttribute('data-pnd-pic'))); return; }
     if (t.hasAttribute('data-pnd-play')) { e.stopPropagation(); toggle(); return; }
     if (t.hasAttribute('data-pnd-seek')) { seek(Number(t.getAttribute('data-pnd-seek'))); return; }
     if (t.hasAttribute('data-pnd-bar')) {
@@ -267,7 +338,7 @@
   overlay.addEventListener('click', function () { close(false); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      var m = document.querySelector('.pnd-modal-bg');
+      var m = document.querySelector('.pnd-modal-bg, .pnd-lightbox');
       if (m) m.remove(); else if (isOpen) close(false);
     }
     var w = e.target.closest && e.target.closest('[data-pnd-open]');
