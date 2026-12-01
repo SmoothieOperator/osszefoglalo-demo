@@ -106,8 +106,8 @@
       '<div class="pnd-strip-text"><p class="pnd-strip-title">' + esc(HEADING) + '</p>' +
       '<p class="pnd-strip-meta"><span>Legutóbb frissült: ' + UPDATED + '</span>' +
       (isRead() ? '<span class="pnd-tick">' + ICON.tick + 'már elolvastad</span>' : '') + '</p></div>' +
-      '<span class="pnd-ring"><svg viewBox="0 0 72 72" aria-hidden="true"><defs><path id="pnd-arc" d="M8 40 A28 28 0 0 1 64 40"/></defs>' +
-      '<text><textPath href="#pnd-arc" startOffset="50%" text-anchor="middle">meg is hallgathatod</textPath></text></svg>' +
+      '<span class="pnd-ring"><svg viewBox="0 0 72 72" aria-hidden="true" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><path id="pnd-arc" d="M8 40 A28 28 0 0 1 64 40"/></defs>' +
+      '<text text-anchor="middle"><textPath href="#pnd-arc" xlink:href="#pnd-arc" startOffset="50%">meg is hallgathatod</textPath></text></svg>' +
       playButton() + '</span></div>';
   }
   renderStrip();
