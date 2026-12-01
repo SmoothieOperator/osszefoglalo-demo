@@ -1,25 +1,54 @@
-/* "Ha csak 1 összefoglalóra van időd" – demo copy of the production strip,
-   edition layer and player (components/digest/*). The edition's text is
-   today's, written from the live stories with the production prompt; the
+/* "Ha csak 1 összefoglalóra van időd" – demo of the designer's "A+B Kombó":
+   the homepage strip (the edition's yellow header), the edition layer, the
+   sticky player and the newsletter dialog. The edition was written by the
+   summary agent (lib/digest/compose.ts) from today's live stories; the
    sound is white noise standing in until the ElevenLabs key is set. */
 (function () {
-  var items = window.PN_DIGEST || [];
-  if (!items.length) return;
+  var D = window.PN_DIGEST;
+  if (!D || !D.edition) return;
+  var E = D.edition, STORIES = D.stories || {};
 
   var HEADING = 'Ha csak 1 összefoglalóra van időd';
-  var ID = 'demo-2026-12-01-delben-12';
-  var TITLE = 'Postnews - Mi történik a világban? 2026.12.01 délben 12';
-  var UPDATED = 'ma, 12-kor';
-  var ARTWORK = 'digest-artwork.jpg';
+  var ID = 'demo-2026-12-01-delutan-4';
+  var TITLE = 'Postnews - Mi történik a világban? 2026.12.01 délután 4';
   var READ_KEY = 'pn-digest-read';
+  var ARTWORK = 'digest-artwork.jpg';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+
+  // ------------------------------------------------------------ the text
+  var MARKS = /\[([^\]]+)\]\(([^)]+)\)|==([^=]+)==/g;
+  function plain(t) { return t.replace(MARKS, function (m, a, b, c) { return a || c; }); }
+  var words = [E.lead].concat(E.sections.map(function (s) { return s.text; }), E.finally ? [E.finally.text] : [])
+    .reduce(function (n, t) { return n + plain(t).split(/\s+/).filter(Boolean).length; }, 0);
+  var MINUTES = Math.max(1, Math.round(words / 90));
+  var KICKER = 'Kedd délután · December 1. · ≈ ' + MINUTES + ' perc';
+
+  var ARROW = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#171717" stroke-width="1.6" aria-hidden="true"><path d="M3 9L9 3M4 3h5v5"/></svg>';
+  function storyHref(uri) { return STORIES[uri] ? STORIES[uri].path : '#'; }
+  function render(text) {
+    var out = '', at = 0, first = true;
+    text.replace(MARKS, function (m, linkText, uri, mark, idx) {
+      out += esc(text.slice(at, idx));
+      if (linkText) {
+        out += '<a href="' + esc(storyHref(uri)) + '" target="_blank" rel="noopener" class="pnd-hl' + (first ? ' lead' : '') + '">' + esc(linkText) + ARROW + '</a>';
+        first = false;
+      } else {
+        out += '<span class="pnd-hl">' + esc(mark) + '</span>';
+      }
+      at = idx + m.length;
+      return m;
+    });
+    return out + esc(text.slice(at));
+  }
+
+  // ------------------------------------------------------------ read state
   function isRead() {
-    try { return (JSON.parse(localStorage.getItem(READ_KEY) || '[]')).indexOf(ID) !== -1; } catch (e) { return false; }
+    try { return JSON.parse(localStorage.getItem(READ_KEY) || '[]').indexOf(ID) !== -1; } catch (e) { return false; }
   }
   function markRead() {
     try {
@@ -27,25 +56,14 @@
       if (list.indexOf(ID) === -1) list.push(ID);
       localStorage.setItem(READ_KEY, JSON.stringify(list));
     } catch (e) {}
-    renderStrip();
+    renderWidget();
   }
 
-  var ICON = {
-    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
-    pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
-    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" text-anchor="middle" font-size="7.5" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">10</text></svg>',
-    fwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.5" text-anchor="middle" font-size="7.5" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="700">10</text></svg>',
-    tick: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
-    tap: '<svg class="pnd-tap" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 27V12.5a3 3 0 0 1 6 0V24l.4-2.2a2.8 2.8 0 0 1 5.5.9l-.2 1.8.5-1.1a2.7 2.7 0 0 1 5 1.8l-.3 1.4.4-.6a2.5 2.5 0 0 1 4.3 2.5l-2.9 7.2A10 10 0 0 1 28.5 42H26a9 9 0 0 1-7.3-3.7l-5.3-7.4a2.8 2.8 0 0 1 4.3-3.6z" fill="currentColor"/><path d="M22 3.5v3.5M12.5 7.5l2.5 2.5M31.5 7.5L29 10M9 16h3.5M35 16h-3.5"/></svg>'
-  };
-
-  // ------------------------------------------------------------------ audio
-  // White noise, about as long as the edition would take to read aloud.
-  var audio = new Audio();
+  // ------------------------------------------------------------ audio
+  var audio = new Audio(), started = false;
   audio.preload = 'none';
   function noiseUrl() {
-    var words = items.reduce(function (n, i) { return n + (i.headline + ' ' + i.body).split(/\s+/).length; }, 12);
-    var seconds = Math.max(30, Math.round(words / 2.4));
+    var seconds = Math.max(30, Math.round(words / 2.3) + 6);
     var rate = 8000, n = rate * seconds, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
     function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
     str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
@@ -55,28 +73,23 @@
     for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, (Math.random() * 2 - 1) * 2200, true);
     return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
   }
-  var started = false;
+  function playing() { return started && !audio.paused; }
   function toggle() {
-    if (!started) {
-      audio.src = noiseUrl();
-      started = true;
-      setupMediaSession();
-    }
+    if (!started) { audio.src = noiseUrl(); started = true; describe(); }
     if (audio.paused) audio.play().catch(function () {}); else audio.pause();
-    showPlayer();
+    player.classList.add('show');
   }
   function seek(d) {
     if (!isFinite(audio.duration)) return;
-    audio.currentTime = Math.min(Math.max(0, audio.currentTime + d), audio.duration);
+    audio.currentTime = Math.min(Math.max(0, audio.currentTime + d), audio.duration - 0.1);
   }
-  function setupMediaSession() {
+  function describe() {
     if (!('mediaSession' in navigator)) return;
-    var art = new URL(ARTWORK, location.href).href;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: TITLE, artist: 'PostNews', album: HEADING,
       artwork: [96, 192, 256, 384].map(function (n) {
         return { src: new URL('artwork-' + n + '.jpg', location.href).href, sizes: n + 'x' + n, type: 'image/jpeg' };
-      }).concat([{ src: art, sizes: '512x512', type: 'image/jpeg' }])
+      }).concat([{ src: new URL(ARTWORK, location.href).href, sizes: '512x512', type: 'image/jpeg' }])
     });
     var h = {
       play: function () { audio.play(); }, pause: function () { audio.pause(); },
@@ -85,73 +98,89 @@
     };
     Object.keys(h).forEach(function (k) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} });
   }
+  function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 
-  var PLAY_D = 'M7 5v14l12-7z', PAUSE_D = 'M6 4h4v16H6zM14 4h4v16h-4z', ringN = 0;
-  function ringButton() {
-    var id = 'pnd-arc-' + (++ringN), playing = started && !audio.paused;
-    return '<button type="button" class="pnd-ringbtn" data-pnd-play aria-label="' + (playing ? 'Szünet' : 'Meghallgatom') + '">' +
-      '<svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true"><defs><path id="' + id + '" d="M11 42 A25 25 0 0 1 61 42"/></defs>' +
-      '<text text-anchor="middle"><textPath href="#' + id + '" startOffset="50%">meg is hallgathatod</textPath></text>' +
-      '<circle cx="36" cy="42" r="20"/><path class="pnd-ico" d="' + (playing ? PAUSE_D : PLAY_D) + '" transform="translate(27 33) scale(0.75)"/></svg></button>';
+  var PLAY = '<svg width="14" height="16" viewBox="0 0 16 18" aria-hidden="true"><path d="M3 1.5v15l12-7.5z" fill="#171717"/></svg>';
+  var PAUSE = '<svg width="14" height="16" viewBox="0 0 16 18" aria-hidden="true"><rect x="2" y="1" width="4" height="16" rx="1" fill="#171717"/><rect x="10" y="1" width="4" height="16" rx="1" fill="#171717"/></svg>';
+  var EQ = '<span class="pnd-eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></span>';
+
+  function cardTitle() { return playing() ? 'Most szól' : started ? 'Folytatom' : 'Meghallgatom'; }
+  function cardSub() {
+    var d = isFinite(audio.duration) ? audio.duration : 0;
+    if (!started || !d) return 'Felolvasott változat · kb. ' + MINUTES + ' perc';
+    return fmt(audio.currentTime) + ' / ' + fmt(d) + (playing() ? ' · koppints a szünethez' : '');
   }
-  function playButton(size) {
-    var playing = started && !audio.paused;
-    return '<button type="button" class="pnd-play' + (size === 'lg' ? ' lg' : '') + '" data-pnd-play aria-label="' +
-      (playing ? 'Szünet' : 'Meghallgatom') + '">' + (playing ? ICON.pause : ICON.play) + '</button>';
+  function card() {
+    return '<button type="button" class="pnd-card' + (playing() ? ' pnd-playing' : '') + '" data-pnd-play aria-label="' + (playing() ? 'Szünet' : 'Meghallgatom') + '">' +
+      '<span class="pnd-disc">' + (playing() ? PAUSE : PLAY) + '</span>' +
+      '<span class="pnd-card-text"><span class="pnd-card-title">' + cardTitle() + '</span><span class="pnd-card-sub">' + cardSub() + '</span></span>' +
+      EQ + '<span class="pnd-progress"></span></button>';
   }
-  function refreshButtons() {
-    document.querySelectorAll('[data-pnd-play]').forEach(function (b) {
-      var playing = started && !audio.paused;
-      if (b.classList.contains('pnd-ringbtn')) {
-        b.querySelector('.pnd-ico').setAttribute('d', playing ? PAUSE_D : PLAY_D);
-        b.setAttribute('aria-label', playing ? 'Szünet' : 'Meghallgatom');
-        return;
-      }
-      b.innerHTML = playing ? ICON.pause : ICON.play;
-      b.setAttribute('aria-label', playing ? 'Szünet' : 'Meghallgatom');
+  function refresh() {
+    var d = isFinite(audio.duration) ? audio.duration : 0;
+    document.querySelectorAll('.pnd-card').forEach(function (c) {
+      c.classList.toggle('pnd-playing', playing());
+      var disc = c.querySelector('.pnd-disc'); if (disc) disc.innerHTML = playing() ? PAUSE : PLAY;
+      var t = c.querySelector('.pnd-card-title'); if (t) t.textContent = cardTitle();
+      var s = c.querySelector('.pnd-card-sub'); if (s) s.textContent = cardSub();
+      var p = c.querySelector('.pnd-progress'); if (p) p.style.width = d ? (audio.currentTime / d * 100) + '%' : '0';
+      if (c.hasAttribute('data-pnd-play')) c.setAttribute('aria-label', playing() ? 'Szünet' : 'Meghallgatom');
     });
+    if ('mediaSession' in navigator && d && navigator.mediaSession.setPositionState) {
+      try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(audio.currentTime, d), playbackRate: 1 }); } catch (e) {}
+    }
   }
+  ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata'].forEach(function (ev) { audio.addEventListener(ev, refresh); });
+  // iOS takes the lock-screen title and picture only once the sound is really playing.
+  audio.addEventListener('playing', function () { describe(); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; });
+  audio.addEventListener('pause', function () { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; });
 
-  // ------------------------------------------------------------------ strip
+  var TICK = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#171717" stroke-width="1.8" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>';
+  var OPEN = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#171717" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
+  var CLOSE = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#171717" stroke-width="1.6" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13"/></svg>';
+
+  // ------------------------------------------------------------ homepage strip
   var slot = document.getElementById('pn-digest-slot');
-  function renderStrip() {
+  function renderWidget() {
     if (!slot) return;
     slot.innerHTML =
-      '<div class="pnd-strip" role="button" tabindex="0" data-pnd-open>' + ICON.tap +
-      '<div class="pnd-strip-text"><p class="pnd-strip-title">' + esc(HEADING) + '</p>' +
-      '<p class="pnd-strip-meta"><span>Legutóbb frissült: ' + UPDATED + '</span>' +
-      (isRead() ? '<span class="pnd-tick">' + ICON.tick + 'már elolvastad</span>' : '') + '</p></div>' +
-      ringButton() + '</div>';
+      '<div class="pnd pnd-head pnd-widget" role="button" tabindex="0" data-pnd-open aria-label="' + HEADING + ': megnyitás">' +
+      '<div class="pnd-head-top"><div class="pnd-head-titles"><div class="pnd-kicker">' + KICKER + '</div>' +
+      '<h2 class="pnd-title">' + HEADING + '</h2>' +
+      (isRead() ? '<span class="pnd-read">' + TICK + 'már elolvastad</span>' : '') + '</div>' +
+      '<span class="pnd-round" aria-hidden="true">' + OPEN + '</span></div>' + card() + '</div>';
+    refresh();
   }
-  renderStrip();
+  renderWidget();
 
-  // ------------------------------------------------------------------ layer
-  var overlay = document.createElement('div');
-  overlay.className = 'pnd-overlay';
-  overlay.hidden = true;
-  var sheet = document.createElement('div');
-  sheet.className = 'pnd-sheet';
-  sheet.hidden = true;
-  sheet.setAttribute('role', 'dialog');
-  sheet.setAttribute('aria-modal', 'true');
-  sheet.setAttribute('aria-label', HEADING);
-  document.body.appendChild(overlay);
-  document.body.appendChild(sheet);
+  // ------------------------------------------------------------ the layer
+  var overlay = document.createElement('div'); overlay.className = 'pnd-overlay'; overlay.hidden = true;
+  var sheet = document.createElement('div'); sheet.className = 'pnd pnd-sheet'; sheet.hidden = true;
+  sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-label', HEADING);
+  document.body.appendChild(overlay); document.body.appendChild(sheet);
 
   function renderSheet() {
+    var used = [];
+    E.sections.forEach(function (s) { s.eventUris.forEach(function (u) { if (used.indexOf(u) === -1) used.push(u); }); });
+    if (E.finally && used.indexOf(E.finally.eventUri) === -1) used.push(E.finally.eventUri);
+    var pics = used.filter(function (u) { return STORIES[u] && STORIES[u].imageUrl; });
     sheet.innerHTML =
-      '<button type="button" class="pnd-close" data-pnd-close aria-label="Bezárás">✕</button>' +
-      '<article><header class="pnd-head"><img src="' + ARTWORK + '" alt="">' +
-      '<div class="pnd-head-text"><p class="pnd-kicker">PostNews · Mi történik a világban?</p><h2>' + esc(HEADING) + '</h2>' +
-      '<p class="pnd-updated">Legutóbb frissült: ' + UPDATED + '</p></div>' + ringButton() + '</header>' +
-      '<ol class="pnd-list">' + items.map(function (i) {
-        var img = i.imageUrl
-          ? '<img src="' + esc(i.imageUrl) + '" alt="" loading="lazy"' + (i.imageCredit ? ' title="Kép: ' + esc(i.imageCredit) + '"' : '') + '>'
-          : '<span class="pnd-noimg" aria-hidden="true"></span>';
-        return '<li class="pnd-item">' + img + '<div class="pnd-item-text"><p><strong>' + esc(i.headline) + '</strong> ' + esc(i.body) + '</p>' +
-          '<a class="pnd-deeper" href="' + esc(i.path) + '" target="_blank" rel="noopener">Ha mélyebbre mennél →</a></div></li>';
-      }).join('') + '</ol>' +
-      '<p class="pnd-foot">Demó: a bekezdéseket a PostNews mai élő történeteiből írta az összefoglaló-ügynök. A felolvasás helyén most fehér zaj szól, amíg nincs ElevenLabs-kulcs. A „Ha mélyebbre mennél” az élő postnews.hu cikket nyitja meg.</p></article>';
+      '<div class="pnd-head"><div class="pnd-grab"><span></span></div><div class="pnd-head-top"><div class="pnd-head-titles">' +
+      '<div class="pnd-kicker">' + KICKER + '</div><h1 class="pnd-title">' + HEADING + '</h1></div>' +
+      '<button type="button" class="pnd-round" data-pnd-close aria-label="Bezárás">' + CLOSE + '</button></div>' + card() + '</div>' +
+      '<div class="pnd-body"><p class="pnd-lead">' + esc(E.lead) + '</p>' +
+      E.sections.map(function (s) {
+        return '<div class="pnd-sec"><div class="pnd-sec-label"><div>' + esc(s.label) + '</div><div></div></div><p class="pnd-par">' + render(s.text) + '</p></div>';
+      }).join('') +
+      (E.finally ? '<div class="pnd-final"><p><a href="' + esc(storyHref(E.finally.eventUri)) + '" target="_blank" rel="noopener">Végül: ' + esc(E.finally.text) + '</a></p></div>' : '') +
+      '<div class="pnd-end"><div class="pnd-done"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#171717" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M5 8.2l2 2 4-4.2"/></svg>Ennyi volt. Képben vagy.</div>' +
+      (pics.length ? '<div class="pnd-carousel" aria-label="A hírek képei">' + pics.map(function (u) {
+        return '<a href="' + esc(STORIES[u].path) + '" target="_blank" rel="noopener" title="' + esc(STORIES[u].title) + '"><img src="' + esc(STORIES[u].imageUrl) + '" alt="' + esc(STORIES[u].title) + '" loading="lazy"></a>';
+      }).join('') + '</div>' : '') +
+      '<button type="button" class="pnd-more" data-pnd-close>Megnézem a többi hírt <span aria-hidden="true">→</span></button>' +
+      '<button type="button" class="pnd-mail" data-pnd-mail>Kérem holnap reggel e-mailben is</button></div>' +
+      '<p class="pnd-foot">Demó: a rovatokat az összefoglaló-agent írta a PostNews mai élő híreiből. A sárga kiemelések egy része a cikket nyitja meg (itt: az élő postnews.hu-n), a többi csak kiemel. A felolvasás helyén most fehér zaj szól, amíg nincs ElevenLabs-kulcs.</p></div>';
+    refresh();
   }
 
   var isOpen = false;
@@ -165,63 +194,64 @@
     sheet.scrollTop = 0;
     if (push) history.pushState({ pnDigest: true }, '', '#osszefoglalo');
     markRead();
-    sheet.querySelector('.pnd-close').focus({ preventScroll: true });
   }
   function close(fromPop) {
     if (!isOpen) return;
     isOpen = false;
     overlay.classList.remove('open'); sheet.classList.remove('open');
     document.body.classList.remove('pnd-lock');
-    setTimeout(function () { if (!isOpen) { overlay.hidden = true; sheet.hidden = true; } }, 300);
+    setTimeout(function () { if (!isOpen) { overlay.hidden = true; sheet.hidden = true; } }, 320);
     if (!fromPop && history.state && history.state.pnDigest) history.back();
   }
-  window.addEventListener('popstate', function () {
-    if (history.state && history.state.pnDigest) open(false); else close(true);
-  });
+  window.addEventListener('popstate', function () { if (history.state && history.state.pnDigest) open(false); else close(true); });
   if (location.hash === '#osszefoglalo') {
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(null, '', location.pathname + location.search);
     history.pushState({ pnDigest: true }, '', '#osszefoglalo');
     open(false);
   }
 
-  // ------------------------------------------------------------------ player
-  var player = document.createElement('div');
-  player.className = 'pnd-player';
-  player.setAttribute('aria-label', 'Lejátszó');
-  player.innerHTML =
-    '<div class="pnd-note"><span>Demó: ElevenLabs-hang helyett most fehér zaj</span></div>' +
-    '<img src="' + ARTWORK + '" alt="">' +
-    '<div class="pnd-player-text"><p class="pnd-player-title">' + esc(TITLE) + '</p>' +
-    '<div class="pnd-bar" data-pnd-bar><span></span></div><p class="pnd-time">0:00 / 0:00</p></div>' +
-    '<button type="button" class="pnd-btn" data-pnd-seek="-10" aria-label="10 mp vissza">' + ICON.back + '</button>' +
-    '<button type="button" class="pnd-btn main" data-pnd-play aria-label="Meghallgatom">' + ICON.play + '</button>' +
-    '<button type="button" class="pnd-btn" data-pnd-seek="10" aria-label="10 mp előre">' + ICON.fwd + '</button>' +
-    '<button type="button" class="pnd-btn x" data-pnd-stop aria-label="Lejátszó bezárása">✕</button>';
-  document.body.appendChild(player);
-  function showPlayer() { player.classList.add('show'); }
-  function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
-  function tick() {
-    var d = isFinite(audio.duration) ? audio.duration : 0;
-    player.querySelector('.pnd-bar span').style.width = d ? (audio.currentTime / d * 100) + '%' : '0';
-    player.querySelector('.pnd-time').textContent = fmt(audio.currentTime) + ' / ' + fmt(d);
-    if ('mediaSession' in navigator && d && navigator.mediaSession.setPositionState) {
-      try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(audio.currentTime, d), playbackRate: 1 }); } catch (e) {}
-    }
+  // ------------------------------------------------------------ newsletter
+  function newsletter() {
+    var bg = document.createElement('div');
+    bg.className = 'pnd-modal-bg';
+    bg.innerHTML =
+      '<div class="pnd-modal" role="dialog" aria-modal="true" aria-label="Hírlevél">' +
+      '<button type="button" class="pnd-round" data-x aria-label="Bezárás">' + CLOSE + '</button>' +
+      '<h2>Hírlevél</h2><p>A nap legfontosabb hírei egy levélben, a fiókodhoz tartozó címre.</p>' +
+      '<div class="pnd-modal-to">Erre a címre küldjük: <strong>olvaso@pelda.hu</strong></div>' +
+      '<label><input type="checkbox" data-c><span>Elfogadom az <a href="https://postnews.hu/adatkezelesi-tajekoztato" target="_blank" rel="noopener">Adatkezelési tájékoztatót</a>, és hozzájárulok, hogy a PostNews hírlevelet küldjön a megadott e-mail címre.</span></label>' +
+      '<button type="button" class="pnd-modal-submit" data-s disabled>Feliratkozom</button></div>';
+    document.body.appendChild(bg);
+    function shut() { bg.remove(); }
+    bg.addEventListener('click', function (e) {
+      if (e.target === bg || e.target.closest('[data-x]')) return shut();
+      var s = e.target.closest('[data-s]');
+      if (s && !s.disabled) {
+        s.insertAdjacentHTML('afterend', '<p class="pnd-modal-note">Demó: élesben itt a bejelentkezett olvasó fiókjának címére iratkozna fel, ugyanúgy, mint a főoldali „Napindító hírlevél” gombnál.</p>');
+        s.disabled = true;
+      }
+    });
+    bg.querySelector('[data-c]').addEventListener('change', function (e) { bg.querySelector('[data-s]').disabled = !e.target.checked; });
   }
-  ['play', 'pause', 'ended'].forEach(function (ev) { audio.addEventListener(ev, refreshButtons); });
-  // iOS takes the lock-screen title and picture only once the sound is really
-  // playing - set earlier, it is replaced by the page's own - so set it again.
-  audio.addEventListener('playing', function () {
-    setupMediaSession();
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-  });
-  audio.addEventListener('pause', function () { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; });
-  ['timeupdate', 'loadedmetadata'].forEach(function (ev) { audio.addEventListener(ev, tick); });
 
-  // ------------------------------------------------------------------ clicks
+  // ------------------------------------------------------------ sticky player
+  var player = document.createElement('div');
+  player.className = 'pnd pnd-player';
+  player.innerHTML =
+    '<div class="pnd-demo-note"><span>Demó: ElevenLabs-hang helyett most fehér zaj</span></div>' +
+    '<div class="pnd-card" role="group" aria-label="Lejátszó">' +
+    '<button type="button" class="pnd-disc" data-pnd-play aria-label="Meghallgatom">' + PLAY + '</button>' +
+    '<span class="pnd-card-text"><span class="pnd-card-title">Meghallgatom</span><span class="pnd-card-sub"></span></span>' + EQ +
+    '<button type="button" class="pnd-skip" data-pnd-seek="-10" aria-label="10 másodperccel vissza"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12.5" y="15.5" text-anchor="middle" font-size="7.5" fill="currentColor" stroke="none" font-family="Geist, sans-serif" font-weight="600">10</text></svg></button>' +
+    '<button type="button" class="pnd-skip" data-pnd-seek="10" aria-label="10 másodperccel előre"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="11.5" y="15.5" text-anchor="middle" font-size="7.5" fill="currentColor" stroke="none" font-family="Geist, sans-serif" font-weight="600">10</text></svg></button>' +
+    '<button type="button" class="pnd-skip x" data-pnd-stop aria-label="Lejátszó bezárása"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 1l12 12M13 1L1 13"/></svg></button>' +
+    '<span class="pnd-progress"></span><span class="pnd-bar" data-pnd-bar></span></div>';
+  document.body.appendChild(player);
+
+  // ------------------------------------------------------------ clicks
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-pnd-play],[data-pnd-seek],[data-pnd-stop],[data-pnd-close],[data-pnd-open],[data-pnd-bar]');
-    if (!t) { if (e.target === overlay) close(false); return; }
+    var t = e.target.closest('[data-pnd-play],[data-pnd-seek],[data-pnd-stop],[data-pnd-close],[data-pnd-open],[data-pnd-bar],[data-pnd-mail]');
+    if (!t) return;
     if (t.hasAttribute('data-pnd-play')) { e.stopPropagation(); toggle(); return; }
     if (t.hasAttribute('data-pnd-seek')) { seek(Number(t.getAttribute('data-pnd-seek'))); return; }
     if (t.hasAttribute('data-pnd-bar')) {
@@ -230,13 +260,17 @@
       return;
     }
     if (t.hasAttribute('data-pnd-stop')) { audio.pause(); audio.currentTime = 0; player.classList.remove('show'); return; }
+    if (t.hasAttribute('data-pnd-mail')) { newsletter(); return; }
     if (t.hasAttribute('data-pnd-close')) { close(false); return; }
     if (t.hasAttribute('data-pnd-open')) open(true);
   });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && isOpen) close(false);
-    var t = e.target.closest && e.target.closest('[data-pnd-open]');
-    if (t && (e.key === 'Enter' || e.key === ' ') && !e.target.closest('[data-pnd-play]')) { e.preventDefault(); open(true); }
-  });
   overlay.addEventListener('click', function () { close(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      var m = document.querySelector('.pnd-modal-bg');
+      if (m) m.remove(); else if (isOpen) close(false);
+    }
+    var w = e.target.closest && e.target.closest('[data-pnd-open]');
+    if (w && (e.key === 'Enter' || e.key === ' ') && !e.target.closest('[data-pnd-play]')) { e.preventDefault(); open(true); }
+  });
 })();
